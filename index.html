@@ -46,6 +46,13 @@ button:disabled{opacity:.3}
 .chk{display:flex;gap:10px;align-items:flex-start;padding:9px 10px;border-radius:12px;border:1px solid var(--line);margin:6px 0;background:#0c101a;color:var(--txt);font-size:13px}
 .chk input{width:20px;height:20px;margin:1px 0 0;flex:none;accent-color:#3ddc97}
 .chk small{display:block;color:var(--mut);font-size:11px}
+.cb{display:flex;gap:12px;align-items:center;padding:13px 12px;border-radius:14px;border:1.5px solid var(--line);margin:8px 0;background:#0c101a;position:relative;cursor:pointer;transition:.15s}
+.cb input{position:absolute;opacity:0;width:100%;height:100%;left:0;top:0;margin:0;cursor:pointer}
+.cb .bx{flex:none;width:28px;height:28px;border-radius:50%;border:2px solid #34405a;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:15px;font-weight:900;color:transparent;transition:.15s}
+.cb span{font-size:13.5px;line-height:1.3}.cb small{display:block;color:var(--mut);font-size:11px;margin-top:2px}
+.cb:has(input:checked){border-color:#2fc985;background:linear-gradient(90deg,#0f2a1f,#0c101a)}
+.cb:has(input:checked) .bx{background:#3ddc97;border-color:#3ddc97;color:#04210f}
+.cb:has(input:checked) span b{color:var(--mint)}
 .note{padding:9px 11px;border-radius:10px;margin:7px 0;font-size:12px;border:1px solid #5b3d17;background:#2b1d10;color:var(--amb)}
 .note.bad{background:#2b1313;border-color:#5b2323;color:var(--red)}
 .note.good{background:#10281c;border-color:#1d5a3a;color:var(--mint)}
@@ -93,6 +100,7 @@ nav a.on{color:var(--mint)}
 <!-- TRADE -->
 <section id="s-trade" class="hide">
   <div class="top"><div><h1>Trade</h1><div class="sub">All six checks must pass before you can log an entry</div></div></div>
+  <div id="biasBar"></div>
   <div class="card">
     <h2>New paper trade</h2>
     <div class="row"><div><label>Date</label><input type="date" id="fDate"></div><div><label>Entry time</label><input type="time" id="fTime"></div></div>
@@ -100,7 +108,7 @@ nav a.on{color:var(--mint)}
     <div class="row"><div><label>Expiry (auto, editable)</label><input type="date" id="fExp"></div><div><label>Quantity</label><input id="fQty" inputmode="numeric" value="65"></div></div>
     <div class="row"><div><label>Entry premium</label><input id="fEntry" inputmode="decimal" placeholder="180"></div><div><label>Charges (auto, at target)</label><input id="fChg" readonly></div></div>
     <div class="row"><div><label>Stop (auto)</label><input id="fStop" inputmode="decimal"></div><div><label>Target 1 (auto)</label><input id="fTgt" inputmode="decimal"></div></div>
-    <label>Entry checklist</label>
+    <div class="flex sp" style="margin-top:6px"><label style="margin:9px 0 0">Entry checklist</label><span id="ckProg" class="chip">0/6</span></div>
     <div id="checks"></div>
     <label>Setup note</label><textarea id="fNote" rows="2" placeholder="e.g. pullback to EMA 9, volume rising"></textarea>
     <div id="gate"></div>
@@ -324,7 +332,7 @@ function renderHome(){
 }
 
 /* ---------- TRADE ---------- */
-$('checks').innerHTML=CHECKS.map((c,i)=>`<label class="chk"><input type="checkbox" class="ck"><span>${c[0]}<small>${c[1]}</small></span></label>`).join('');
+$('checks').innerHTML=CHECKS.map((c,i)=>`<label class="cb"><input type="checkbox" class="ck"><i class="bx">✓</i><span><b>${i+1}. ${c[0]}</b><small>${c[1]}</small></span></label>`).join('');
 document.querySelectorAll('.ck').forEach(c=>c.onchange=gate);
 ['fDate','fTime'].forEach(id=>$(id).addEventListener('input',gate));
 $('fSide').addEventListener('change',gate);
@@ -332,9 +340,18 @@ $('fDate').addEventListener('input',()=>{$('fExp').value=autoExpiry($('fDate').v
 $('fQty').addEventListener('input',()=>$('fEntry').dispatchEvent(new Event('input')));
 $('fEntry').addEventListener('input',()=>{const e=num($('fEntry').value);if(e>0){$('fStop').value=(e*(1-S.cfg.sl/100)).toFixed(2);$('fTgt').value=(e*(1+S.cfg.tp/100)).toFixed(2);$('fChg').value='₹'+calcCharges(e,e*(1+S.cfg.tp/100),num($('fQty').value)||1).total}gate()});
 function dayStats(date){const all=[...S.closed,...S.open].filter(t=>t.date===date);return{trades:all.length,losses:S.closed.filter(t=>t.date===date&&t.net<0).length}}
+function syncBias(){
+  const d=$('fDate').value,b=S.bias[d],bar=$('biasBar');
+  const col=b==='CE'?'g':b==='PE'?'r':'a';
+  bar.innerHTML=b?`<div class="card" style="padding:11px 14px"><div class="flex sp"><div><div class="sub">Futures bias for ${dlab(d)}</div><b style="font-size:17px" class="${b==='CE'?'pos':b==='PE'?'neg':'amb'}">${b==='NONE'?'No trade today':'Only '+b+' allowed'}</b></div><span class="chip ${col}">${b}</span></div></div>`
+  :`<div class="card" style="border-color:#5b3d17;padding:11px 14px"><div class="flex sp"><div><b class="amb">Bias not set</b><div class="sub">Set it on Home before trading.</div></div><button class="sm" onclick="view='home';render()">Set bias</button></div></div>`;
+  if(b==='CE'||b==='PE')$('fSide').value=b;
+}
 function gate(){
+  syncBias();
   const m=[];let ok=true;const date=$('fDate').value,time=$('fTime').value;
   const done=[...document.querySelectorAll('.ck')].filter(c=>c.checked).length;
+  const cp=$('ckProg');cp.textContent=done+'/6';cp.className='chip '+(done===6?'g':'');
   if(done<6){ok=false;m.push(['',`Checklist ${done}/6 ticked`])}
   if(!(num($('fEntry').value)>0)){ok=false;m.push(['','Enter the entry premium'])}
   const bv=S.bias[date];
