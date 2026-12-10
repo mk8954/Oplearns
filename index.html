@@ -1,0 +1,509 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a0d14">
+<title>Option Learning</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<style>
+:root{--bg:#0a0d14;--card:#121826;--card2:#0e1320;--line:#1f2738;--txt:#e8ebf2;--mut:#7e889c;--mint:#3ddc97;--red:#ff6b6b;--amb:#ffb454;--blue:#6aa9ff}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0}
+body{background:radial-gradient(1200px 500px at 50% -10%,#14213a 0,#0a0d14 60%) fixed;color:var(--txt);font:14px/1.4 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding-bottom:84px;font-variant-numeric:tabular-nums}
+.wrap{max-width:560px;margin:0 auto;padding:0 14px}
+.top{display:flex;justify-content:space-between;align-items:flex-end;padding:18px 2px 8px}
+.top h1{margin:0;font-size:24px;letter-spacing:-.02em}
+.top .d{color:var(--mut);font-size:12px;text-align:right}
+.tabs{display:flex;gap:4px;background:#0e1320;border:1px solid var(--line);border-radius:12px;padding:4px;margin:6px 0 4px}
+.tabs a{flex:1;text-align:center;padding:8px 0;border-radius:9px;color:var(--mut);font-size:12px;font-weight:600;cursor:pointer}
+.tabs a.on{background:#1a2236;color:var(--mint)}
+.card{background:linear-gradient(165deg,#141b2b,#0f1522);border:1px solid var(--line);border-radius:16px;padding:14px;margin:10px 0;box-shadow:0 6px 24px rgba(0,0,0,.25)}
+.card h2{margin:0 0 10px;font-size:12px;color:var(--mut);font-weight:700;text-transform:uppercase;letter-spacing:.07em;display:flex;justify-content:space-between;align-items:center}
+.card h2 small{text-transform:none;letter-spacing:0;font-weight:500}
+.sub{color:var(--mut);font-size:12px}
+.big{font-size:30px;font-weight:800;letter-spacing:-.02em;line-height:1.1}
+.pos{color:var(--mint)}.neg{color:var(--red)}.amb{color:var(--amb)}.blue{color:var(--blue)}.mut{color:var(--mut)}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.k{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:10px 11px}
+.k span{display:block;font-size:11px;color:var(--mut)}
+.k b{display:block;font-size:18px;margin-top:2px}
+.k i{font-style:normal;font-size:11px;color:var(--mut)}
+.flex{display:flex;align-items:center;gap:12px}.sp{justify-content:space-between}
+.chip{display:inline-block;font-size:10px;font-weight:700;padding:3px 8px;border-radius:20px;background:#1a2236;color:var(--mut)}
+.chip.g{background:#0f2a1f;color:var(--mint)}.chip.r{background:#2c1416;color:var(--red)}.chip.a{background:#2c2111;color:var(--amb)}.chip.b{background:#13223b;color:var(--blue)}
+label{display:block;font-size:11px;color:var(--mut);margin:9px 0 3px}
+input,select,textarea{width:100%;background:#0c101a;border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:10px;font:inherit}
+input:focus,select:focus,textarea:focus{outline:1px solid var(--mint)}
+.row{display:flex;gap:8px}.row>*{flex:1;min-width:0}
+button{background:linear-gradient(180deg,#46e6a1,#2fc985);color:#04210f;border:0;border-radius:12px;padding:12px 14px;font:inherit;font-weight:800;width:100%;margin-top:10px}
+button.sec{background:#1a2236;color:var(--txt);border:1px solid var(--line)}
+button.red{background:linear-gradient(180deg,#ff7d7d,#f05a5a);color:#2b0505}
+button.sm{width:auto;padding:8px 12px;margin:0;font-size:12px}
+button:disabled{opacity:.3}
+.chk{display:flex;gap:10px;align-items:flex-start;padding:9px 10px;border-radius:12px;border:1px solid var(--line);margin:6px 0;background:#0c101a;color:var(--txt);font-size:13px}
+.chk input{width:20px;height:20px;margin:1px 0 0;flex:none;accent-color:#3ddc97}
+.chk small{display:block;color:var(--mut);font-size:11px}
+.note{padding:9px 11px;border-radius:10px;margin:7px 0;font-size:12px;border:1px solid #5b3d17;background:#2b1d10;color:var(--amb)}
+.note.bad{background:#2b1313;border-color:#5b2323;color:var(--red)}
+.note.good{background:#10281c;border-color:#1d5a3a;color:var(--mint)}
+.bar{height:7px;background:#1b2234;border-radius:6px;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,#2fc985,#3ddc97)}
+.pbar{position:relative;height:8px;border-radius:6px;background:linear-gradient(90deg,#4a1d20 0,#1b2234 50%,#14402f 100%);margin:8px 0}
+.pbar i{position:absolute;top:-4px;width:4px;height:16px;border-radius:3px;background:#fff;transform:translateX(-2px)}
+.hide{display:none}
+nav{position:fixed;left:0;right:0;bottom:0;background:rgba(10,13,20,.94);backdrop-filter:blur(10px);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav div{max-width:560px;margin:0 auto;display:flex}
+nav a{flex:1;text-align:center;padding:9px 0 8px;color:var(--mut);font-size:10px;font-weight:700;cursor:pointer}
+nav a svg{display:block;margin:0 auto 3px;width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+nav a.on{color:var(--mint)}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.cal .h{font-size:10px;color:var(--mut);text-align:center;padding-bottom:2px}
+.cal .c{aspect-ratio:1/1;border-radius:8px;background:#0e1320;border:1px solid #1a2132;font-size:10px;padding:3px 4px;position:relative;color:var(--mut);display:flex;flex-direction:column;justify-content:space-between}
+.cal .c b{font-size:9px;font-weight:700;text-align:center}
+.cal .c.p{background:#0f2a1f;border-color:#1d5a3a;color:#bdf5d9}.cal .c.l{background:#2c1416;border-color:#5b2328;color:#ffc2c2}.cal .c.x{opacity:.35}
+.cal .c.t{outline:1.5px solid var(--mint)}
+.cal .c .dot{position:absolute;right:4px;top:4px;width:5px;height:5px;border-radius:50%;background:var(--blue)}
+.jc{background:var(--card2);border:1px solid var(--line);border-left:3px solid var(--mint);border-radius:12px;padding:11px 12px;margin:9px 0}
+.jc.l{border-left-color:var(--red)}
+.jc .t{font-weight:700}
+.jc .m{font-size:11px;color:var(--mut)}
+.jc .dt{display:none;margin-top:8px;padding-top:8px;border-top:1px solid var(--line);font-size:12px}
+.jc.open .dt{display:block}
+.tr{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid #1a2132;font-size:13px}
+.tr:last-child{border:0}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.65);display:none;align-items:flex-end;justify-content:center;z-index:20}
+#modal.on{display:flex}
+#modal .sheet{background:#111827;border:1px solid var(--line);border-radius:20px 20px 0 0;padding:16px;width:100%;max-width:560px;max-height:88vh;overflow:auto}
+#toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);background:#1a2236;border:1px solid var(--line);padding:9px 16px;border-radius:20px;font-size:12px;z-index:30;display:none}
+@media print{nav,.tabs,button,#toast{display:none!important}body{background:#fff;color:#000}.card{box-shadow:none;background:#fff;color:#000;border-color:#ccc}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<!-- HOME -->
+<section id="s-home">
+  <div class="top"><div><h1>Option Learning</h1><div class="sub">Nifty 1m strategy · day <span id="hDay"></span>/40</div></div><div class="d" id="hDate"></div></div>
+  <div id="home"></div>
+</section>
+
+<!-- TRADE -->
+<section id="s-trade" class="hide">
+  <div class="top"><div><h1>Trade</h1><div class="sub">All six checks must pass before you can log an entry</div></div></div>
+  <div class="card">
+    <h2>New paper trade</h2>
+    <div class="row"><div><label>Date</label><input type="date" id="fDate"></div><div><label>Entry time</label><input type="time" id="fTime"></div></div>
+    <div class="row"><div><label>Side</label><select id="fSide"><option>PE</option><option>CE</option></select></div><div><label>Strike</label><input id="fStrike" inputmode="numeric" placeholder="25950"></div></div>
+    <div class="row"><div><label>Expiry</label><input type="date" id="fExp"></div><div><label>Quantity</label><input id="fQty" inputmode="numeric" value="65"></div></div>
+    <div class="row"><div><label>Entry premium</label><input id="fEntry" inputmode="decimal" placeholder="180"></div><div><label>Est. charges at target (auto)</label><input id="fChg" readonly></div></div>
+    <div class="row"><div><label>Stop (auto)</label><input id="fStop" inputmode="decimal"></div><div><label>Target 1 (auto)</label><input id="fTgt" inputmode="decimal"></div></div>
+    <label>Entry checklist</label>
+    <div id="checks"></div>
+    <label>Setup note</label><textarea id="fNote" rows="2" placeholder="e.g. pullback to EMA 9, volume rising"></textarea>
+    <div id="gate"></div>
+    <button id="btnEnter" disabled>Log entry</button>
+  </div>
+  <div id="open"></div>
+</section>
+
+<!-- ANALYTICS -->
+<section id="s-ana" class="hide">
+  <div class="top"><div><h1>Analytics</h1></div><button class="sm sec" onclick="window.print()">PDF</button></div>
+  <div class="tabs" id="anaTabs">
+    <a data-t="overview" class="on">Overview</a><a data-t="performance">Performance</a><a data-t="calendar">Calendar</a><a data-t="journal">Journal</a>
+  </div>
+  <div id="ana"></div>
+</section>
+
+<!-- MORE -->
+<section id="s-more" class="hide">
+  <div class="top"><div><h1>More</h1></div></div>
+  <div class="card">
+    <h2>Log a skipped setup or no-trade day</h2>
+    <div class="row"><div><label>Date</label><input type="date" id="sDate"></div><div><label>Time</label><input type="time" id="sTime"></div></div>
+    <label>Reason</label>
+    <select id="sReason">
+      <option>Tangled EMAs (chop)</option><option>Below VWAP or EMA 100</option><option>Entry too far from EMA 9 (chasing)</option>
+      <option>Outside window</option><option>No clear futures bias</option><option>Expiry day (Tuesday)</option>
+      <option>News day (RBI / Budget etc.)</option><option>Daily limit reached</option><option>No valid setup all hour</option><option>Other</option>
+    </select>
+    <label>What did it do afterwards?</label>
+    <select id="sAfter"><option value="">Not checked</option><option>Would have hit stop</option><option>Would have hit +10%</option><option>Would have hit +20%</option><option>Went nowhere</option></select>
+    <label>Note</label><input id="sNote">
+    <button id="btnSkip">Save skipped setup</button>
+  </div>
+  <div id="more"></div>
+</section>
+</div>
+
+<nav><div>
+  <a data-v="home" class="on"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg>Home</a>
+  <a data-v="trade"><svg viewBox="0 0 24 24"><path d="M7 7h13l-3-3M17 17H4l3 3"/></svg>Trade</a>
+  <a data-v="ana"><svg viewBox="0 0 24 24"><path d="M5 21V11M12 21V3M19 21v-7"/></svg>Analytics</a>
+  <a data-v="more"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg>More</a>
+</div></nav>
+<div id="modal"><div class="sheet" id="sheet"></div></div>
+<div id="toast"></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const KEY='paper-test-journal-v1';
+const C={mint:'#3ddc97',red:'#ff6b6b',amb:'#ffb454',blue:'#6aa9ff'};
+const CHECKS=[
+ ['Time is inside the window','And it is not expiry day'],
+ ['Option price closed above its VWAP (cyan)','A close, not just a wick'],
+ ['EMA 9 over EMA 21 over EMA 100, all rising','Orange over green over white'],
+ ['EMAs not tangled','No orange/green crossings in the last 10 candles'],
+ ['Entry candle within about 2% of premium from EMA 9','Measured from the close, not the wick'],
+ ['Retest done: pullback, then a green candle closed up','Enter on the break of that candle high']
+];
+const DEF={exch:'NSE',start:'2026-12-14',sl:10,tp:10,ws:'10:00',we:'11:00',maxT:2,maxL:2,capital:20000};
+let S=load(),view='home',anaTab='overview',jf='all',jq='',calY=0,calM=0,gid=0;
+function load(){try{const x=JSON.parse(localStorage.getItem(KEY));if(x&&x.cfg){x.cfg={...DEF,...x.cfg};return x}}catch(e){}return{cfg:{...DEF},open:[],closed:[],skipped:[]}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+const pad=n=>String(n).padStart(2,'0');
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const nowT=()=>{const d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes())};
+const num=v=>{const n=parseFloat(v);return isNaN(n)?0:n};
+const fmt=n=>(n<0?'-':'')+'₹'+Math.abs(Math.round(n)).toLocaleString('en-IN');
+const fmtS=n=>(n>0?'+':'')+fmt(n);
+const cls=n=>n>=0?'pos':'neg';
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const dlab=d=>new Date(d+'T00:00:00').toLocaleDateString('en-IN',{day:'2-digit',month:'short'});
+const isTue=d=>new Date(d+'T00:00:00').getDay()===2;
+const sortT=l=>[...l].sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
+const tmin=t=>{const p=(t||'0:0').split(':');return +p[0]*60+ +p[1]};
+function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',2200)}
+
+function calcCharges(entry,exit,qty){
+  const b=entry*qty,s=exit*qty,t=b+s,brok=40,stt=s*0.0015,rate=S.cfg.exch==='BSE'?0.0325:0.03553,
+  exc=t*rate/100,sebi=t*0.000001,stamp=b*0.00003,gst=(brok+exc+sebi)*0.18;
+  const o={brokerage:brok,stt,exchange:exc,sebi,stamp,gst};o.total=brok+stt+exc+sebi+stamp+gst;
+  Object.keys(o).forEach(k=>o[k]=+o[k].toFixed(2));return o;
+}
+function stats(list){
+  const n=list.length,w=list.filter(t=>t.net>0),l=list.filter(t=>t.net<=0);
+  const gp=w.reduce((a,t)=>a+t.net,0),gl=Math.abs(l.reduce((a,t)=>a+t.net,0));
+  let bw=0,bl=0,cw=0,cl=0;
+  sortT(list).forEach(t=>{if(t.net>0){cw++;cl=0}else{cl++;cw=0}bw=Math.max(bw,cw);bl=Math.max(bl,cl)});
+  return{n,wins:w.length,losses:l.length,net:gp-gl,gp,gl,pf:gl?gp/gl:(gp?99:0),avgW:w.length?gp/w.length:0,avgL:l.length?gl/l.length:0,
+    wr:n?w.length/n*100:0,exp:n?(gp-gl)/n:0,ch:list.reduce((a,t)=>a+(t.charges||0),0),bw,bl,cw,cl,rule:n?list.filter(t=>!t.broke).length/n*100:0};
+}
+
+/* ---------- SVG helpers ---------- */
+function ring(pct,size,col,label,sub){
+  const r=size/2-8,c=2*Math.PI*r,o=c*(1-Math.max(0,Math.min(100,pct))/100),h=size/2;
+  return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}"><circle cx="${h}" cy="${h}" r="${r}" fill="none" stroke="#1b2234" stroke-width="9"/><circle cx="${h}" cy="${h}" r="${r}" fill="none" stroke="${col}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${o}" transform="rotate(-90 ${h} ${h})"/><text x="50%" y="${sub?'46%':'52%'}" text-anchor="middle" dominant-baseline="middle" fill="#fff" font-size="${size/4.4}" font-weight="800">${label}</text>${sub?`<text x="50%" y="66%" text-anchor="middle" fill="#7e889c" font-size="${size/10}">${sub}</text>`:''}</svg>`;
+}
+function curve(vals,h){
+  h=h||120;const w=320;
+  if(vals.length<2)return '<div class="sub" style="padding:18px 0">Close two trades to draw the equity curve.</div>';
+  const mn=Math.min(...vals),mx=Math.max(...vals),rg=(mx-mn)||1,id='g'+(++gid);
+  const px=i=>8+i*(w-16)/(vals.length-1),py=v=>h-10-(v-mn)/rg*(h-24);
+  const line=vals.map((v,i)=>(i?'L':'M')+px(i).toFixed(1)+' '+py(v).toFixed(1)).join(' ');
+  const col=vals[vals.length-1]>=vals[0]?C.mint:C.red,lx=px(vals.length-1),ly=py(vals[vals.length-1]);
+  return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" preserveAspectRatio="none"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".35"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs><path d="${line} L${lx} ${h} L8 ${h} Z" fill="url(#${id})"/><path d="${line}" fill="none" stroke="${col}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/><circle cx="${lx}" cy="${ly}" r="4" fill="${col}"/></svg>`;
+}
+function donut(a,b,ca,cb){
+  const t=(a+b)||1,r=44,c=2*Math.PI*r,la=c*a/t;
+  return `<svg width="120" height="120" viewBox="0 0 120 120"><circle cx="60" cy="60" r="${r}" fill="none" stroke="${cb}" stroke-width="16"/><circle cx="60" cy="60" r="${r}" fill="none" stroke="${ca}" stroke-width="16" stroke-dasharray="${la} ${c}" transform="rotate(-90 60 60)"/></svg>`;
+}
+function bars(items){
+  if(!items.length)return '<div class="sub">No closed trades yet.</div>';
+  const mx=Math.max(...items.map(i=>Math.abs(i.v)),1);
+  return `<div style="display:flex;gap:10px;align-items:stretch;height:130px">`+items.map(i=>{
+    const h=Math.max(4,Math.abs(i.v)/mx*52);
+    return `<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0">
+      <div style="height:62px;display:flex;align-items:flex-end;font-size:10px;color:${C.mint}">${i.v>=0?fmtK(i.v):''}</div>
+      <div style="width:70%;max-width:34px;height:${i.v>=0?h:2}px;background:${C.mint};border-radius:5px 5px 0 0;opacity:${i.v>=0?1:0}"></div>
+      <div style="height:1px;background:#2a3348;width:100%"></div>
+      <div style="width:70%;max-width:34px;height:${i.v<0?h:2}px;background:${C.red};border-radius:0 0 5px 5px;opacity:${i.v<0?1:0}"></div>
+      <div style="height:62px;font-size:10px;color:${C.red};padding-top:2px">${i.v<0?fmtK(i.v):''}</div>
+      <div style="font-size:10px;color:var(--mut);margin-top:-4px">${i.l}</div></div>`}).join('')+`</div>`;
+}
+const fmtK=n=>{const a=Math.abs(n),s=n<0?'-':'+';return a>=1000?s+(a/1000).toFixed(1)+'K':s+Math.round(a)};
+
+/* ---------- window status ---------- */
+function winStatus(){
+  const d=new Date(),dow=d.getDay(),m=d.getHours()*60+d.getMinutes(),ws=tmin(S.cfg.ws),we=tmin(S.cfg.we);
+  if(dow===0||dow===6)return{t:'Market closed',s:'Weekend. Review your journal.',c:'mut'};
+  if(dow===2)return{t:'Expiry day',s:'Observe only. Log setups under Skipped.',c:'amb'};
+  if(m<ws){const x=ws-m;return{t:'Window opens in '+(x>=60?Math.floor(x/60)+'h ':'')+(x%60)+'m',s:S.cfg.ws+' to '+S.cfg.we+'. Read futures bias first.',c:'blue'}}
+  if(m<=we)return{t:'Window OPEN',s:(we-m)+' min left. Full-alignment setups only.',c:'mint'};
+  return{t:'Window closed',s:'No new entries until tomorrow. Fill your log.',c:'red'};
+}
+const cmap={mint:C.mint,red:C.red,amb:C.amb,blue:C.blue,mut:'#7e889c'};
+
+/* ---------- HOME ---------- */
+function insight(st){
+  const c=S.closed;
+  if(c.length<5)return 'Log 5 closed trades to unlock insights. Skipped setups count too: log them under More.';
+  const br=c.filter(t=>t.broke),ok=c.filter(t=>!t.broke);
+  if(br.length>=2&&ok.length>=2){
+    const a=stats(br).exp,b=stats(ok).exp;
+    if(a<b)return `Trades where you broke a rule averaged ${fmt(a)}; rule-followed trades averaged ${fmt(b)}. Discipline is paying.`;
+  }
+  const slots=slotStats().filter(s=>s.n>=2).sort((a,b)=>b.net-a.net);
+  if(slots.length)return `Best slot so far: ${slots[0].l} (${fmtS(slots[0].net)} over ${slots[0].n} trades). Keep testing before you conclude.`;
+  return `Win rate ${Math.round(st.wr)}% with average win ${fmt(st.avgW)} vs average loss ${fmt(st.avgL)}.`;
+}
+function goLive(st){
+  return[[st.n>=30,`30+ trades (${st.n})`],[st.n>0&&st.net>0,'Net profit after charges'],[st.avgL>0&&st.avgW/st.avgL>=1.5,'Avg win 1.5x avg loss'],[st.n>0&&st.rule>=90,'90%+ rule-following']];
+}
+function renderHome(){
+  const st=stats(S.closed),ws=winStatus(),td=today(),tt=[...S.closed,...S.open].filter(t=>t.date===td),tl=S.closed.filter(t=>t.date===td&&t.net<0).length;
+  const eq=[S.cfg.capital];sortT(S.closed).forEach(t=>eq.push(eq[eq.length-1]+t.net));
+  const gl=goLive(st),gp=gl.filter(x=>x[0]).length;
+  $('hDate').innerHTML=new Date().toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'short',year:'numeric'}).replace(',','<br>');
+  const d0=new Date(S.cfg.start+'T00:00:00'),d1=new Date(td+'T00:00:00'),day=Math.max(0,Math.min(40,Math.floor((d1-d0)/864e5)+1));
+  $('hDay').textContent=day;
+  $('home').innerHTML=`
+  <div class="card" style="border-color:${cmap[ws.c]}55">
+    <div class="flex sp"><div><div class="sub">Trading window</div><div class="big" style="font-size:22px;color:${cmap[ws.c]}">${ws.t}</div><div class="sub" style="margin-top:3px">${ws.s}</div></div></div>
+    <div class="g3" style="margin-top:12px">
+      <div class="k"><span>Trades today</span><b>${tt.length}/${S.cfg.maxT}</b></div>
+      <div class="k"><span>Losses today</span><b class="${tl?'neg':''}">${tl}/${S.cfg.maxL}</b></div>
+      <div class="k"><span>Open now</span><b>${S.open.length}</b></div>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Account overview <small>virtual capital ${fmt(S.cfg.capital)}</small></h2>
+    <div class="flex sp">
+      <div><div class="sub">Net P&amp;L after charges</div><div class="big ${cls(st.net)}">${fmtS(st.net)}</div><div class="sub">${(st.net/S.cfg.capital*100).toFixed(2)}% return</div></div>
+      ${ring(st.wr,96,C.mint,Math.round(st.wr)+'%','Win rate')}
+    </div>
+    <div class="g2" style="margin-top:12px">
+      <div class="k"><span>Total trades</span><b>${st.n}</b></div>
+      <div class="k"><span>Profit factor</span><b>${st.n?st.pf.toFixed(2):'-'}</b></div>
+    </div>
+  </div>
+  <div class="card"><h2>Equity curve <small>trades in order</small></h2>${curve(eq,110)}</div>
+  <div class="card">
+    <h2>Go-live readiness <small>${gp}/4 · ${st.n}/30 trades</small></h2>
+    <div class="bar"><i style="width:${gp*25}%"></i></div>
+    <div style="margin-top:8px">${gl.map(x=>`<div class="tr"><span>${x[1]}</span><b class="${x[0]?'pos':'neg'}">${x[0]?'✔':'✘'}</b></div>`).join('')}</div>
+  </div>
+  <div class="card"><h2>Today's insight</h2><div>${insight(st)}</div></div>
+  <div class="card"><h2>Rulebook</h2>
+    <div class="sub" style="line-height:1.7">Bias: futures below VWAP and EMA 100 = PE only; above both = CE only.<br>Entry: all six checks, retest then break of the green candle high.<br>Stop: 1m close below EMA 21 or -10%. Book half at +10%, trail rest with EMA 9.<br>Limits: 2 trades and 2 losses a day. No entries after ${S.cfg.we}. Never on expiry day.</div>
+  </div>`;
+}
+
+/* ---------- TRADE ---------- */
+$('checks').innerHTML=CHECKS.map((c,i)=>`<label class="chk"><input type="checkbox" class="ck"><span>${c[0]}<small>${c[1]}</small></span></label>`).join('');
+document.querySelectorAll('.ck').forEach(c=>c.onchange=gate);
+['fDate','fTime'].forEach(id=>$(id).addEventListener('input',gate));
+$('fQty').addEventListener('input',()=>$('fEntry').dispatchEvent(new Event('input')));
+$('fEntry').addEventListener('input',()=>{const e=num($('fEntry').value);if(e>0){$('fStop').value=(e*(1-S.cfg.sl/100)).toFixed(2);$('fTgt').value=(e*(1+S.cfg.tp/100)).toFixed(2);$('fChg').value='₹'+calcCharges(e,e*(1+S.cfg.tp/100),num($('fQty').value)||1).total}gate()});
+function dayStats(date){const all=[...S.closed,...S.open].filter(t=>t.date===date);return{trades:all.length,losses:S.closed.filter(t=>t.date===date&&t.net<0).length}}
+function gate(){
+  const m=[];let ok=true;const date=$('fDate').value,time=$('fTime').value;
+  const done=[...document.querySelectorAll('.ck')].filter(c=>c.checked).length;
+  if(done<6){ok=false;m.push(['',`Checklist ${done}/6 ticked`])}
+  if(!(num($('fEntry').value)>0)){ok=false;m.push(['','Enter the entry premium'])}
+  if(time&&(time<S.cfg.ws||time>S.cfg.we)){ok=false;m.push(['bad',`Outside window ${S.cfg.ws} to ${S.cfg.we}. No entry.`])}
+  if(date&&isTue(date)){ok=false;m.push(['bad','Tuesday is expiry day. Observe only and log it under Skipped.'])}
+  const st=dayStats(date);
+  if(st.trades>=S.cfg.maxT){ok=false;m.push(['bad',`Daily limit reached: ${st.trades}/${S.cfg.maxT} trades. Stop for today.`])}
+  if(st.losses>=S.cfg.maxL){ok=false;m.push(['bad',`${st.losses} losses today. Stop for today.`])}
+  if(ok)m.push(['good','All rules pass. You may log this entry.']);
+  $('gate').innerHTML=m.map(x=>`<div class="note ${x[0]}">${x[1]}</div>`).join('');
+  $('btnEnter').disabled=!ok;
+}
+$('btnEnter').onclick=()=>{
+  S.open.unshift({id:Date.now(),date:$('fDate').value,time:$('fTime').value,side:$('fSide').value,strike:$('fStrike').value,expiry:$('fExp').value,qty:num($('fQty').value)||1,entry:num($('fEntry').value),stop:num($('fStop').value),target:num($('fTgt').value),charges:0,note:$('fNote').value});
+  save();document.querySelectorAll('.ck').forEach(c=>c.checked=false);['fEntry','fStop','fTgt','fNote'].forEach(i=>$(i).value='');toast('Entry logged');render();
+};
+function renderOpen(){
+  $('open').innerHTML=S.open.length?`<div class="card"><h2>Open positions <small>${S.open.length}</small></h2>`+S.open.map(p=>{
+    const ltp=p.ltp||p.entry,pnl=(ltp-p.entry)*p.qty,pos=p.target>p.stop?Math.max(0,Math.min(100,(ltp-p.stop)/(p.target-p.stop)*100)):50;
+    return `<div class="k" style="margin:8px 0"><div class="flex sp"><b style="font-size:15px">${p.side} ${esc(p.strike)}</b><b class="${cls(pnl)}">${fmtS(pnl)}</b></div>
+    <div class="sub">${dlab(p.date)} ${p.time} · entry ${p.entry} · qty ${p.qty}</div>
+    <div class="pbar"><i style="left:${pos}%"></i></div>
+    <div class="flex sp sub"><span>SL ${p.stop}</span><span>LTP ${ltp}</span><span>TGT ${p.target}</span></div>
+    <div class="row" style="margin-top:8px"><input id="l${p.id}" inputmode="decimal" placeholder="Update LTP"><button class="sec sm" style="flex:none;width:96px" onclick="setLtp(${p.id})">Update</button></div>
+    <div class="row"><button onclick="openClose(${p.id})">Close trade</button><button class="sec" onclick="delOpen(${p.id})">Delete</button></div></div>`}).join('')+`</div>`:'';
+}
+window.setLtp=id=>{const p=S.open.find(x=>x.id===id),v=num($('l'+id).value);if(p&&v>0){p.ltp=v;p.hi=Math.max(p.hi||0,v);save();render()}};
+window.delOpen=id=>{if(confirm('Delete this open trade?')){S.open=S.open.filter(x=>x.id!==id);save();render()}};
+window.openClose=id=>{
+  const p=S.open.find(x=>x.id===id);
+  $('sheet').innerHTML=`<h2 style="margin:0 0 4px">Close ${p.side} ${esc(p.strike)}</h2><div class="sub">Entry ${p.entry} · stop ${p.stop} · target ${p.target}</div>
+  <div class="row"><div><label>Exit premium</label><input id="cx" inputmode="decimal" value="${p.ltp||''}"></div><div><label>Peak premium after entry</label><input id="cp" inputmode="decimal" value="${p.hi||''}"></div></div>
+  <label>Exit reason</label><select id="cr"><option>Stop (close below EMA 21)</option><option>Stop (-10%)</option><option>Target 1 hit</option><option>Trailed out (EMA 9)</option><option>Window ended</option><option>Other</option></select>
+  <label class="chk" style="margin-top:10px"><input type="checkbox" id="cb"><span>I broke a rule on this trade<small>Be honest. It feeds the rule-following score.</small></span></label>
+  <label>Mistake or lesson</label><input id="cl" placeholder="e.g. entered after a spike">
+  <button id="cgo">Save closed trade</button><button class="sec" onclick="closeModal()">Cancel</button>`;
+  $('modal').classList.add('on');
+  $('cgo').onclick=()=>{
+    const ex=num($('cx').value);if(!(ex>0)){toast('Enter the exit premium');return}
+    const pk=Math.max(num($('cp').value),ex,p.entry),g=(ex-p.entry)*p.qty,ch=calcCharges(p.entry,ex,p.qty);
+    S.closed.push({...p,exit:ex,peak:pk,reason:$('cr').value,broke:$('cb').checked,lesson:$('cl').value,gross:g,charges:ch.total,chg:ch,net:g-ch.total});
+    S.open=S.open.filter(x=>x.id!==id);save();closeModal();toast('Trade saved');render();
+  };
+};
+function closeModal(){$('modal').classList.remove('on')}
+$('modal').onclick=e=>{if(e.target===$('modal'))closeModal()};
+
+/* ---------- ANALYTICS ---------- */
+function slotStats(){
+  const base=tmin(S.cfg.ws),labels=['0-15 min','15-30 min','30-45 min','45-60 min'],out=labels.map(l=>({l,n:0,w:0,net:0}));
+  S.closed.forEach(t=>{const i=Math.floor((tmin(t.time)-base)/15);if(i>=0&&i<4){out[i].n++;out[i].net+=t.net;if(t.net>0)out[i].w++}});
+  const lab=['10:00-10:15','10:15-10:30','10:30-10:45','10:45-11:00'];
+  if(S.cfg.ws==='10:00')out.forEach((o,i)=>o.l=lab[i]);
+  return out;
+}
+function dayMap(){const m={};S.closed.forEach(t=>{m[t.date]=(m[t.date]||0)+t.net});return m}
+function renderAna(){
+  document.querySelectorAll('#anaTabs a').forEach(a=>a.classList.toggle('on',a.dataset.t===anaTab));
+  const st=stats(S.closed),c=S.closed;let h='';
+  if(anaTab==='overview'){
+    const eq=[0];sortT(c).forEach(t=>eq.push(eq[eq.length-1]+t.net));
+    let cur=0;sortT(c).forEach(t=>{cur=t.net>0?(cur>0?cur+1:1):(cur<=0?cur-1:-1)});
+    h=`<div class="card"><div class="flex sp"><div><div class="sub">Net P&amp;L after charges</div><div class="big ${cls(st.net)}">${fmtS(st.net)}</div><div class="sub">${(st.net/S.cfg.capital*100).toFixed(2)}% of ${fmt(S.cfg.capital)}</div></div>${ring(st.wr,100,C.mint,Math.round(st.wr)+'%','Win rate')}</div>
+    <div class="g2" style="margin-top:12px"><div class="k"><span>Total trades</span><b>${st.n}</b><i>${st.wins}W · ${st.losses}L</i></div><div class="k"><span>Profit factor</span><b>${st.n?st.pf.toFixed(2):'-'}</b><i>${st.pf>=1.5?'Good':st.pf>=1?'Fair':'Weak'}</i></div></div></div>
+    <div class="card"><h2>Equity curve <small>net P&amp;L, trade by trade</small></h2>${curve(eq,130)}</div>
+    <div class="card"><h2>P&amp;L overview</h2><div class="g2">
+      <div class="k"><span>Avg win</span><b class="pos">${fmt(st.avgW)}</b></div><div class="k"><span>Avg loss</span><b class="neg">-${fmt(st.avgL).replace('-','')}</b></div>
+      <div class="k"><span>Gross profit</span><b class="pos">${fmt(st.gp)}</b></div><div class="k"><span>Gross loss</span><b class="neg">-${fmt(st.gl).replace('-','')}</b></div>
+      <div class="k"><span>Expectancy / trade</span><b class="${cls(st.exp)}">${fmtS(st.exp)}</b></div><div class="k"><span>Charges paid</span><b class="amb">${fmt(st.ch)}</b></div></div></div>
+    <div class="card"><h2>Streaks</h2><div class="g3">
+      <div class="k"><span>Best win run</span><b class="pos">${st.bw}</b></div><div class="k"><span>Worst loss run</span><b class="neg">${st.bl}</b></div><div class="k"><span>Current</span><b class="${cur>=0?'pos':'neg'}">${cur>0?cur+'W':cur<0?Math.abs(cur)+'L':'-'}</b></div></div></div>
+    <div class="card"><h2>Discipline</h2><div class="flex sp"><div style="flex:1"><div class="sub">Trades that followed every rule</div><div class="big" style="font-size:24px">${st.n?Math.round(st.rule)+'%':'-'}</div><div class="sub">Target 90%+ before going live</div></div>${ring(st.rule,76,st.rule>=90?C.mint:C.amb,st.n?Math.round(st.rule)+'%':'-')}</div></div>`;
+  }
+  if(anaTab==='performance'){
+    const ce=c.filter(t=>t.side==='CE'),pe=c.filter(t=>t.side==='PE'),sc=stats(ce),sp=stats(pe),sl=slotStats();
+    const rs={};c.forEach(t=>{const k=t.reason||'Other';rs[k]=rs[k]||{n:0,net:0};rs[k].n++;rs[k].net+=t.net});
+    const up=p=>c.filter(t=>t.peak>=t.entry*(1+p/100)).length;
+    const br=c.filter(t=>t.broke),ok=c.filter(t=>!t.broke);
+    const ms={};c.forEach(t=>{if(t.broke||t.net<0){const k=(t.lesson||'').trim()||'(no note)';ms[k]=(ms[k]||0)+1}});
+    const skr={};S.skipped.forEach(s=>{skr[s.reason]=(skr[s.reason]||0)+1});
+    h=`<div class="card"><h2>CE vs PE</h2><div class="flex">${donut(ce.length,pe.length,C.mint,C.red)}<div style="flex:1">
+      <div class="tr"><span><span class="chip g">CE</span> ${ce.length} trades</span><b class="${cls(sc.net)}">${fmtS(sc.net)}</b></div>
+      <div class="tr"><span><span class="chip r">PE</span> ${pe.length} trades</span><b class="${cls(sp.net)}">${fmtS(sp.net)}</b></div>
+      <div class="sub" style="margin-top:6px">Win rate CE ${Math.round(sc.wr)}% · PE ${Math.round(sp.wr)}%</div></div></div></div>
+    <div class="card"><h2>Time matrix <small>by entry time</small></h2><div class="g2">`+sl.map(s=>`<div class="k" style="border-color:${s.n?(s.net>=0?'#1d5a3a':'#5b2328'):'var(--line)'};background:${s.n?(s.net>=0?'#0f2a1f':'#2c1416'):'var(--card2)'}"><span>${s.l}</span><b class="${s.n?cls(s.net):''}">${s.n?fmtS(s.net):'-'}</b><i>${s.n?Math.round(s.w/s.n*100)+'% win · '+s.n+' trades':'no trades'}</i></div>`).join('')+`</div></div>
+    <div class="card"><h2>Exit reasons</h2>`+(Object.keys(rs).length?Object.entries(rs).sort((a,b)=>b[1].n-a[1].n).map(([k,v])=>`<div class="tr"><span>${esc(k)} <span class="sub">x${v.n}</span></span><b class="${cls(v.net)}">${fmtS(v.net)}</b></div>`).join(''):'<div class="sub">No closed trades yet.</div>')+`</div>
+    <div class="card"><h2>Target study <small>from peak premium</small></h2><div class="g3">
+      ${[5,10,20].map(p=>`<div class="k"><span>Reached +${p}%</span><b>${up(p)}<span class="sub"> /${st.n}</span></b></div>`).join('')}</div>
+      <div class="sub" style="margin-top:8px">Pick the target from your own numbers on day 40, not before.</div></div>
+    <div class="card"><h2>Rules followed vs broken</h2><div class="g2">
+      <div class="k"><span>Followed (${ok.length})</span><b class="${cls(stats(ok).exp)}">${ok.length?fmtS(stats(ok).exp):'-'}</b><i>avg per trade</i></div>
+      <div class="k"><span>Broken (${br.length})</span><b class="${cls(stats(br).exp)}">${br.length?fmtS(stats(br).exp):'-'}</b><i>avg per trade</i></div></div></div>
+    <div class="card"><h2>Mistakes and losses by note</h2>`+(Object.keys(ms).length?Object.entries(ms).sort((a,b)=>b[1]-a[1]).slice(0,8).map(([k,v])=>`<div class="tr"><span>${esc(k)}</span><b>${v}x</b></div>`).join(''):'<div class="sub">None yet.</div>')+`</div>
+    <div class="card"><h2>Why you skipped <small>${S.skipped.length} logged</small></h2>`+(Object.keys(skr).length?Object.entries(skr).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div class="tr"><span>${esc(k)}</span><b>${v}x</b></div>`).join(''):'<div class="sub">Nothing logged yet.</div>')+`</div>`;
+  }
+  if(anaTab==='calendar'){
+    const dm=dayMap(),sk={};S.skipped.forEach(s=>sk[s.date]=1);
+    if(!calY){const last=c.length?sortT(c)[c.length-1].date:today(),d=new Date(last+'T00:00:00');calY=d.getFullYear();calM=d.getMonth()}
+    const first=new Date(calY,calM,1),days=new Date(calY,calM+1,0).getDate(),off=(first.getDay()+6)%7;
+    let cells=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(x=>`<div class="h">${x}</div>`).join('')+'<div></div>'.repeat(off);
+    for(let d=1;d<=days;d++){
+      const ds=calY+'-'+pad(calM+1)+'-'+pad(d),v=dm[ds],dw=new Date(calY,calM,d).getDay();
+      const k=v==null?(dw===0||dw===6?'x':''):(v>=0?'p':'l');
+      cells+=`<div class="c ${k} ${ds===today()?'t':''}">${sk[ds]?'<i class="dot"></i>':''}<span>${d}</span><b>${v==null?'':fmtK(v)}</b></div>`;
+    }
+    const mt=c.filter(t=>t.date.startsWith(calY+'-'+pad(calM+1))),ms=stats(mt);
+    const byM={};c.forEach(t=>{const k=t.date.slice(0,7);byM[k]=(byM[k]||0)+t.net});
+    const mi=Object.keys(byM).sort().slice(-6).map(k=>({l:new Date(k+'-01T00:00:00').toLocaleDateString('en-IN',{month:'short'}),v:byM[k]}));
+    h=`<div class="card"><h2><span>Calendar heatmap</span><span class="flex"><a onclick="calNav(-1)" style="cursor:pointer;padding:0 6px">‹</a><b style="color:var(--txt)">${first.toLocaleDateString('en-IN',{month:'long',year:'numeric'})}</b><a onclick="calNav(1)" style="cursor:pointer;padding:0 6px">›</a></span></h2>
+    <div class="cal">${cells}</div>
+    <div class="flex sub" style="margin-top:10px;gap:14px"><span><span class="chip g">&nbsp;</span> profit</span><span><span class="chip r">&nbsp;</span> loss</span><span><span class="chip b">&nbsp;</span> skipped setup</span></div></div>
+    <div class="card"><h2>This month</h2><div class="g3"><div class="k"><span>Net P&amp;L</span><b class="${cls(ms.net)}">${fmtS(ms.net)}</b></div><div class="k"><span>Trades</span><b>${ms.n}</b></div><div class="k"><span>Win rate</span><b>${ms.n?Math.round(ms.wr)+'%':'-'}</b></div></div></div>
+    <div class="card"><h2>Monthly returns</h2>${bars(mi)}</div>
+    <div class="card"><h2>Test summary</h2><div class="g3"><div class="k"><span>Net P&amp;L</span><b class="${cls(st.net)}">${fmtS(st.net)}</b></div><div class="k"><span>Trades</span><b>${st.n}</b></div><div class="k"><span>Profit factor</span><b>${st.n?st.pf.toFixed(2):'-'}</b></div></div></div>`;
+  }
+  if(anaTab==='journal'){
+    h=`<div class="card"><div class="row"><input id="jq" placeholder="Search strike, note, lesson" value="${esc(jq)}"></div>
+    <div class="flex" style="gap:6px;margin-top:8px;flex-wrap:wrap">${[['all','All'],['win','Wins'],['loss','Losses'],['rule','Rule breaks']].map(x=>`<a class="chip ${jf===x[0]?'g':''}" style="cursor:pointer;padding:6px 12px;font-size:11px" onclick="setJf('${x[0]}')">${x[1]}</a>`).join('')}</div></div><div id="jlist"></div>
+    <div class="row"><button class="sec" onclick="exportCsv()">Export CSV</button><button class="sec" onclick="window.print()">Print / PDF</button></div>`;
+  }
+  $('ana').innerHTML=h;
+  if(anaTab==='journal'){$('jq').oninput=e=>{jq=e.target.value;renderJList()};renderJList()}
+}
+window.calNav=d=>{calM+=d;if(calM<0){calM=11;calY--}if(calM>11){calM=0;calY++}renderAna()};
+window.setJf=f=>{jf=f;renderAna()};
+function renderJList(){
+  const q=jq.toLowerCase();
+  let l=sortT(S.closed).reverse().filter(t=>jf==='all'||(jf==='win'&&t.net>0)||(jf==='loss'&&t.net<=0)||(jf==='rule'&&t.broke));
+  if(q)l=l.filter(t=>[t.strike,t.note,t.lesson,t.reason,t.side].join(' ').toLowerCase().includes(q));
+  $('jlist').innerHTML=l.length?l.map(t=>`<div class="jc ${t.net>0?'':'l'}" onclick="this.classList.toggle('open')">
+    <div class="flex sp"><span class="chip ${t.net>0?'g':'r'}">${esc(t.reason||'Closed')}</span><b class="${cls(t.net)}" style="font-size:16px">${fmtS(t.net)}</b></div>
+    <div class="t" style="margin-top:6px">NIFTY ${esc(t.strike)} ${t.side}</div>
+    <div class="m">${dlab(t.date)} · ${t.time} · entry ${t.entry} → exit ${t.exit}</div>
+    <div style="margin-top:6px">${t.broke?'<span class="chip a">Rule broken</span> ':'<span class="chip">Rules followed</span> '}${t.demo?'<span class="chip b">Demo</span>':''}</div>
+    <div class="dt"><div class="tr"><span>Stop / Target</span><span>${t.stop} / ${t.target}</span></div><div class="tr"><span>Peak premium</span><span>${t.peak}</span></div>
+      <div class="tr"><span>Gross / Charges</span><span>${fmt(t.gross)} / ₹${t.charges}</span></div>${t.chg?`<div class="sub" style="padding:4px 0">Brokerage ₹${t.chg.brokerage} · STT ₹${t.chg.stt} · Exchange ₹${t.chg.exchange} · SEBI ₹${t.chg.sebi} · Stamp ₹${t.chg.stamp} · GST ₹${t.chg.gst}</div>`:''}<div class="tr"><span>Qty</span><span>${t.qty}</span></div>
+      ${t.note?`<div class="tr"><span>Setup note</span><span>${esc(t.note)}</span></div>`:''}${t.lesson?`<div class="tr"><span>Lesson</span><span>${esc(t.lesson)}</span></div>`:''}
+      <button class="sec sm" style="margin-top:8px" onclick="event.stopPropagation();delClosed(${t.id})">Delete record</button></div></div>`).join(''):'<div class="card sub">No trades match.</div>';
+}
+window.delClosed=id=>{if(confirm('Delete this trade record?')){S.closed=S.closed.filter(x=>x.id!==id);save();render()}};
+
+/* ---------- MORE ---------- */
+$('btnSkip').onclick=()=>{S.skipped.unshift({id:Date.now(),date:$('sDate').value,time:$('sTime').value,reason:$('sReason').value,after:$('sAfter').value,note:$('sNote').value});$('sNote').value='';save();toast('Saved');render()};
+window.delSkip=id=>{S.skipped=S.skipped.filter(x=>x.id!==id);save();render()};
+function renderMore(){
+  const g=S.cfg;
+  $('more').innerHTML=`<div class="card"><h2>Skipped log <small>${S.skipped.length}</small></h2>`+(S.skipped.length?S.skipped.slice(0,15).map(s=>`<div class="tr"><span>${dlab(s.date)} ${s.time||''}<br><span class="sub">${esc(s.reason)}${s.after?' · '+esc(s.after):''}${s.note?' · '+esc(s.note):''}</span></span><a onclick="delSkip(${s.id})" class="neg" style="cursor:pointer">✕</a></div>`).join(''):'<div class="sub">Nothing logged yet.</div>')+`</div>
+  <div class="card"><h2>Settings</h2>
+    <div class="row"><div><label>Test start date</label><input type="date" id="cfgStart" value="${g.start}"></div><div><label>Virtual capital</label><input id="cfgCap" inputmode="numeric" value="${g.capital}"></div></div>
+    <div class="row"><div><label>Stop %</label><input id="cfgSl" inputmode="decimal" value="${g.sl}"></div><div><label>Target %</label><input id="cfgTp" inputmode="decimal" value="${g.tp}"></div></div>
+    <div class="row"><div><label>Window start</label><input type="time" id="cfgWs" value="${g.ws}"></div><div><label>Window end</label><input type="time" id="cfgWe" value="${g.we}"></div></div>
+    <div class="row"><div><label>Exchange (charges)</label><select id="cfgEx"><option ${g.exch==='NSE'?'selected':''}>NSE</option><option ${g.exch==='BSE'?'selected':''}>BSE</option></select></div><div></div></div>
+    <div class="row"><div><label>Max trades/day</label><input id="cfgMt" inputmode="numeric" value="${g.maxT}"></div><div><label>Max losses/day</label><input id="cfgMl" inputmode="numeric" value="${g.maxL}"></div></div>
+    <button class="sec" onclick="saveCfg()">Save settings</button><div class="sub" style="margin-top:6px">Do not change rules during the test.<br>Charges auto: brokerage ₹20/order, STT 0.15% sell, exchange 0.03553% NSE / 0.0325% BSE, SEBI 0.0001%, stamp 0.003% buy, GST 18% on brokerage+exchange+SEBI.</div></div>
+  <div class="card"><h2>Data</h2>
+    <div class="row"><button class="sec" onclick="exportJson()">Backup JSON</button><button class="sec" onclick="exportCsv()">Export CSV</button></div>
+    <label>Restore backup</label><input type="file" id="fRestore" accept=".json">
+    <div class="row" style="margin-top:6px"><button class="sec" onclick="loadDemo()">Load demo data</button><button class="sec" onclick="clearDemo()">Remove demo data</button></div>
+    <button class="red" onclick="eraseAll()">Erase all data</button></div>`;
+  $('fRestore').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const x=JSON.parse(r.result);if(!x.cfg||!x.closed)throw 0;S=x;S.cfg={...DEF,...S.cfg};save();render();toast('Restored')}catch(err){toast('Invalid backup file')}};r.readAsText(f)};
+}
+window.saveCfg=()=>{S.cfg={exch:$('cfgEx').value,start:$('cfgStart').value||DEF.start,capital:num($('cfgCap').value)||DEF.capital,sl:num($('cfgSl').value)||DEF.sl,tp:num($('cfgTp').value)||DEF.tp,ws:$('cfgWs').value||DEF.ws,we:$('cfgWe').value||DEF.we,maxT:num($('cfgMt').value)||DEF.maxT,maxL:num($('cfgMl').value)||DEF.maxL};save();render();toast('Settings saved')};
+function dl(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click()}
+window.exportJson=()=>dl('paper-test-backup-'+today()+'.json',JSON.stringify(S,null,2),'application/json');
+window.exportCsv=()=>{const h=['date','time','side','strike','expiry','qty','entry','stop','target','exit','peak','gross','charges','net','reason','broke_rule','lesson','note'],q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
+  dl('paper-test-trades.csv',[h.join(',')].concat(S.closed.map(t=>h.map(k=>q(k==='broke_rule'?t.broke:t[k])).join(','))).join('\n'),'text/csv')};
+window.eraseAll=()=>{if(confirm('Erase ALL journal data? This cannot be undone.')){S={cfg:{...DEF},open:[],closed:[],skipped:[]};save();render()}};
+window.clearDemo=()=>{S.closed=S.closed.filter(t=>!t.demo);S.skipped=S.skipped.filter(t=>!t.demo);save();calY=0;render();toast('Demo data removed')};
+window.loadDemo=()=>{
+  clearDemo();let seed=11,id=1000;const r=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
+  let d=new Date('2026-12-14T00:00:00'),made=0;const reasons=['Tangled EMAs (chop)','Below VWAP or EMA 100','Entry too far from EMA 9 (chasing)','No valid setup all hour','Expiry day (Tuesday)'];
+  while(made<30){
+    const dw=d.getDay(),ds=d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+    if(dw===2)S.skipped.push({id:id++,demo:true,date:ds,time:'10:15',reason:'Expiry day (Tuesday)',after:'',note:''});
+    else if(dw!==0&&dw!==6){
+      if(r()<.35)S.skipped.push({id:id++,demo:true,date:ds,time:'10:'+pad(10+Math.floor(r()*40)),reason:reasons[Math.floor(r()*4)],after:r()<.5?'Would have hit stop':'Went nowhere',note:''});
+      const k=r()<.4?2:1;
+      for(let i=0;i<k&&made<30;i++){
+        const side=r()<.55?'PE':'CE',entry=Math.round(90+r()*110),win=r()<.5,broke=r()<.14,mm=Math.floor(r()*58);
+        let exit,peak,reason;
+        if(win){const g=r()<.4?.2:.1;exit=+(entry*(1+g*(.9+r()*.2))).toFixed(1);peak=+(exit*(1+r()*.05)).toFixed(1);reason=g>.15?'Trailed out (EMA 9)':'Target 1 hit'}
+        else{exit=+(entry*(.9+r()*.02)).toFixed(1);peak=+(entry*(1+r()*.05)).toFixed(1);reason=r()<.5?'Stop (close below EMA 21)':'Stop (-10%)'}
+        const gross=(exit-entry)*65,cc=calcCharges(entry,exit,65),exp=new Date(d.getTime()+9*864e5);
+        S.closed.push({id:id++,demo:true,date:ds,time:'10:'+pad(mm),side,strike:String(25800+Math.round(r()*8)*50),expiry:exp.getFullYear()+'-'+pad(exp.getMonth()+1)+'-'+pad(exp.getDate()),qty:65,entry,stop:+(entry*.9).toFixed(1),target:+(entry*1.1).toFixed(1),exit,peak:Math.max(peak,exit,entry),reason,broke,lesson:broke?'Entered after a spike':'',note:'',gross,charges:cc.total,chg:cc,net:gross-cc.total});
+        made++;
+      }
+    }
+    d.setDate(d.getDate()+1);
+  }
+  save();calY=0;render();toast('Demo data loaded (30 trades)');
+};
+
+/* ---------- nav + boot ---------- */
+document.querySelectorAll('nav a').forEach(a=>a.onclick=()=>{view=a.dataset.v;render();window.scrollTo(0,0)});
+document.querySelectorAll('#anaTabs a').forEach(a=>a.onclick=()=>{anaTab=a.dataset.t;renderAna()});
+function render(){
+  ['home','trade','ana','more'].forEach(v=>$('s-'+v).classList.toggle('hide',v!==view));
+  document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===view));
+  renderHome();renderOpen();renderAna();renderMore();gate();
+}
+$('fDate').value=today();$('fTime').value=nowT();$('sDate').value=today();$('sTime').value=nowT();
+render();
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
