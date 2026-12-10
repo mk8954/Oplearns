@@ -97,8 +97,8 @@ nav a.on{color:var(--mint)}
     <h2>New paper trade</h2>
     <div class="row"><div><label>Date</label><input type="date" id="fDate"></div><div><label>Entry time</label><input type="time" id="fTime"></div></div>
     <div class="row"><div><label>Side</label><select id="fSide"><option>PE</option><option>CE</option></select></div><div><label>Strike</label><input id="fStrike" inputmode="numeric" placeholder="25950"></div></div>
-    <div class="row"><div><label>Expiry</label><input type="date" id="fExp"></div><div><label>Quantity</label><input id="fQty" inputmode="numeric" value="65"></div></div>
-    <div class="row"><div><label>Entry premium</label><input id="fEntry" inputmode="decimal" placeholder="180"></div><div><label>Est. charges at target (auto)</label><input id="fChg" readonly></div></div>
+    <div class="row"><div><label>Expiry (auto, editable)</label><input type="date" id="fExp"></div><div><label>Quantity</label><input id="fQty" inputmode="numeric" value="65"></div></div>
+    <div class="row"><div><label>Entry premium</label><input id="fEntry" inputmode="decimal" placeholder="180"></div><div><label>Charges (auto, at target)</label><input id="fChg" readonly></div></div>
     <div class="row"><div><label>Stop (auto)</label><input id="fStop" inputmode="decimal"></div><div><label>Target 1 (auto)</label><input id="fTgt" inputmode="decimal"></div></div>
     <label>Entry checklist</label>
     <div id="checks"></div>
@@ -160,9 +160,10 @@ const CHECKS=[
  ['Entry candle within about 2% of premium from EMA 9','Measured from the close, not the wick'],
  ['Retest done: pullback, then a green candle closed up','Enter on the break of that candle high']
 ];
-const DEF={exch:'NSE',start:'2026-12-14',sl:10,tp:10,ws:'10:00',we:'11:00',maxT:2,maxL:2,capital:20000};
-let S=load(),view='home',anaTab='overview',jf='all',jq='',calY=0,calM=0,gid=0;
-function load(){try{const x=JSON.parse(localStorage.getItem(KEY));if(x&&x.cfg){x.cfg={...DEF,...x.cfg};return x}}catch(e){}return{cfg:{...DEF},open:[],closed:[],skipped:[]}}
+const DEF={hol:'2026-12-25,2027-01-26,2027-03-10,2027-03-22,2027-03-26,2027-04-14,2027-04-15,2027-04-19,2027-05-17,2027-06-16,2027-10-29',exch:'NSE',start:'2026-12-14',sl:10,tp:10,ws:'10:00',we:'11:00',maxT:2,maxL:2,capital:20000};
+let S=load();S.bias=S.bias||{};S.reviews=S.reviews||{};S.lastBackup=S.lastBackup||0;
+let view='home',anaTab='overview',jf='all',jq='',calY=0,calM=0,gid=0;
+function load(){try{const x=JSON.parse(localStorage.getItem(KEY));if(x&&x.cfg){x.cfg={...DEF,...x.cfg};return x}}catch(e){}return{cfg:{...DEF},open:[],closed:[],skipped:[],bias:{},reviews:{},lastBackup:0}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 const pad=n=>String(n).padStart(2,'0');
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
@@ -183,6 +184,18 @@ function calcCharges(entry,exit,qty){
   exc=t*rate/100,sebi=t*0.000001,stamp=b*0.00003,gst=(brok+exc+sebi)*0.18;
   const o={brokerage:brok,stt,exchange:exc,sebi,stamp,gst};o.total=brok+stt+exc+sebi+stamp+gst;
   Object.keys(o).forEach(k=>o[k]=+o[k].toFixed(2));return o;
+}
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+function isTD(d){const w=d.getDay();return w!==0&&w!==6&&!(S.cfg.hol||'').includes(ymd(d))}
+function autoExpiry(date){
+  const t0=new Date((date||today())+'T00:00:00');
+  for(let k=0;k<60;k++){
+    const d=new Date(t0);d.setDate(d.getDate()+k);if(d.getDay()!==2)continue;
+    let e=new Date(d);while(!isTD(e))e.setDate(e.getDate()-1);
+    let n=0;const c=new Date(t0);while(c<e){c.setDate(c.getDate()+1);if(isTD(c))n++}
+    if(n>=2)return ymd(e);
+  }
+  return '';
 }
 function stats(list){
   const n=list.length,w=list.filter(t=>t.net>0),l=list.filter(t=>t.net<=0);
@@ -251,7 +264,17 @@ function insight(st){
   return `Win rate ${Math.round(st.wr)}% with average win ${fmt(st.avgW)} vs average loss ${fmt(st.avgL)}.`;
 }
 function goLive(st){
-  return[[st.n>=30,`30+ trades (${st.n})`],[st.n>0&&st.net>0,'Net profit after charges'],[st.avgL>0&&st.avgW/st.avgL>=1.5,'Avg win 1.5x avg loss'],[st.n>0&&st.rule>=90,'90%+ rule-following']];
+  const lp=S.cfg.capital?st.avgL/S.cfg.capital*100:0;
+  return[[st.n>=30,`30+ trades (${st.n})`],[st.n>0&&st.net>0,'Net profit after charges'],[st.avgL>0&&st.avgW/st.avgL>=1.5,'Avg win 1.5x avg loss'],[st.n>0&&st.rule>=90,'90%+ rule-following'],[st.n>0&&lp<=5,`Avg loss ${lp.toFixed(1)}% of capital (max 5%)`]];
+}
+const dayN=()=>Math.floor((new Date(today()+'T00:00:00')-new Date(S.cfg.start+'T00:00:00'))/864e5)+1;
+function reviewDue(){
+  const d=new Date(),n=dayN(),k=today();
+  if(S.reviews[k])return null;
+  if(n>=40)return{k,t:'Day 40 full review'};
+  if(n>=20&&!Object.keys(S.reviews).some(x=>x.startsWith('d20')))return{k:'d20-'+k,t:'Day 20 completeness check'};
+  if(d.getDay()===0&&n>0)return{k,t:'Sunday weekly review'};
+  return null;
 }
 function renderHome(){
   const st=stats(S.closed),ws=winStatus(),td=today(),tt=[...S.closed,...S.open].filter(t=>t.date===td),tl=S.closed.filter(t=>t.date===td&&t.net<0).length;
@@ -260,7 +283,15 @@ function renderHome(){
   $('hDate').innerHTML=new Date().toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'short',year:'numeric'}).replace(',','<br>');
   const d0=new Date(S.cfg.start+'T00:00:00'),d1=new Date(td+'T00:00:00'),day=Math.max(0,Math.min(40,Math.floor((d1-d0)/864e5)+1));
   $('hDay').textContent=day;
-  $('home').innerHTML=`
+  const bk=S.bias[td],lim=tl>=S.cfg.maxL||tt.length>=S.cfg.maxT,rd=reviewDue(),dueBk=(S.closed.length||S.open.length)&&(Date.now()-S.lastBackup>7*864e5);
+  const banners=(lim?`<div class="card" style="background:#2c1416;border-color:#7a2a2f"><div class="big neg" style="font-size:20px">Done for today</div><div class="sub" style="color:#ffc2c2;margin-top:4px">${tl>=S.cfg.maxL?'Loss limit reached.':'Trade limit reached.'} Close the app. Fill your journal tomorrow morning, not now.</div></div>`:'')
+  +(rd?`<div class="card" style="border-color:#1d5a3a"><div class="flex sp"><div><b>${rd.t} is due</b><div class="sub">Takes 3 minutes. Change nothing in the rules.</div></div><button class="sm" onclick="openReview('${rd.k}')">Start</button></div></div>`:'')
+  +(dueBk?`<div class="card" style="border-color:#5b3d17"><div class="flex sp"><div><b class="amb">Backup due</b><div class="sub">${S.lastBackup?'Last backup '+Math.floor((Date.now()-S.lastBackup)/864e5)+' days ago.':'No backup yet.'} Data lives only in this browser.</div></div><button class="sm sec" onclick="exportJson()">Backup</button></div></div>`:'');
+  const biasCard=`<div class="card"><h2>Today's bias <small>read Nifty futures at 9:45</small></h2>
+    <div class="sub" style="margin-bottom:8px">Below VWAP and EMA 100 = PE only. Above both = CE only. Mixed = no trade.</div>
+    <div class="row">${[['CE','Only CE'],['PE','Only PE'],['NONE','No trade']].map(x=>`<button class="${bk===x[0]?'':'sec'} sm" style="width:100%" onclick="setBias('${x[0]}')">${x[1]}</button>`).join('')}</div>
+    <div class="sub" style="margin-top:8px">${bk?'Set: <b style="color:var(--txt)">'+(bk==='NONE'?'No trade today':'Only '+bk)+'</b>. Trade screen enforces it.':'Not set. The trade form stays locked until you set it.'}</div></div>`;
+  $('home').innerHTML=banners+biasCard+`
   <div class="card" style="border-color:${cmap[ws.c]}55">
     <div class="flex sp"><div><div class="sub">Trading window</div><div class="big" style="font-size:22px;color:${cmap[ws.c]}">${ws.t}</div><div class="sub" style="margin-top:3px">${ws.s}</div></div></div>
     <div class="g3" style="margin-top:12px">
@@ -282,9 +313,9 @@ function renderHome(){
   </div>
   <div class="card"><h2>Equity curve <small>trades in order</small></h2>${curve(eq,110)}</div>
   <div class="card">
-    <h2>Go-live readiness <small>${gp}/4 · ${st.n}/30 trades</small></h2>
-    <div class="bar"><i style="width:${gp*25}%"></i></div>
-    <div style="margin-top:8px">${gl.map(x=>`<div class="tr"><span>${x[1]}</span><b class="${x[0]?'pos':'neg'}">${x[0]?'✔':'✘'}</b></div>`).join('')}</div>
+    <h2>Go-live readiness <small>${gp}/5 · ${st.n}/30 trades</small></h2>
+    <div class="bar"><i style="width:${gp*20}%"></i></div>
+    <div style="margin-top:8px">${gl.map(x=>`<div class="tr"><span>${x[1]}</span><b class="${x[0]?'pos':'neg'}">${x[0]?'✔':'✘'}</b></div>`).join('')}</div><button class="sec" onclick="openVerdict()">Open day 40 verdict</button>
   </div>
   <div class="card"><h2>Today's insight</h2><div>${insight(st)}</div></div>
   <div class="card"><h2>Rulebook</h2>
@@ -296,6 +327,8 @@ function renderHome(){
 $('checks').innerHTML=CHECKS.map((c,i)=>`<label class="chk"><input type="checkbox" class="ck"><span>${c[0]}<small>${c[1]}</small></span></label>`).join('');
 document.querySelectorAll('.ck').forEach(c=>c.onchange=gate);
 ['fDate','fTime'].forEach(id=>$(id).addEventListener('input',gate));
+$('fSide').addEventListener('change',gate);
+$('fDate').addEventListener('input',()=>{$('fExp').value=autoExpiry($('fDate').value)});
 $('fQty').addEventListener('input',()=>$('fEntry').dispatchEvent(new Event('input')));
 $('fEntry').addEventListener('input',()=>{const e=num($('fEntry').value);if(e>0){$('fStop').value=(e*(1-S.cfg.sl/100)).toFixed(2);$('fTgt').value=(e*(1+S.cfg.tp/100)).toFixed(2);$('fChg').value='₹'+calcCharges(e,e*(1+S.cfg.tp/100),num($('fQty').value)||1).total}gate()});
 function dayStats(date){const all=[...S.closed,...S.open].filter(t=>t.date===date);return{trades:all.length,losses:S.closed.filter(t=>t.date===date&&t.net<0).length}}
@@ -304,6 +337,10 @@ function gate(){
   const done=[...document.querySelectorAll('.ck')].filter(c=>c.checked).length;
   if(done<6){ok=false;m.push(['',`Checklist ${done}/6 ticked`])}
   if(!(num($('fEntry').value)>0)){ok=false;m.push(['','Enter the entry premium'])}
+  const bv=S.bias[date];
+  if(date){if(!bv){ok=false;m.push(['bad','Set today\'s futures bias on Home first.'])}
+    else if(bv==='NONE'){ok=false;m.push(['bad','Bias says no trade today.'])}
+    else if(bv!==$('fSide').value){ok=false;m.push(['bad',`Bias is only ${bv}. Switch side to ${bv}.`])}}
   if(time&&(time<S.cfg.ws||time>S.cfg.we)){ok=false;m.push(['bad',`Outside window ${S.cfg.ws} to ${S.cfg.we}. No entry.`])}
   if(date&&isTue(date)){ok=false;m.push(['bad','Tuesday is expiry day. Observe only and log it under Skipped.'])}
   const st=dayStats(date);
@@ -345,15 +382,36 @@ window.openClose=id=>{
     S.open=S.open.filter(x=>x.id!==id);save();closeModal();toast('Trade saved');render();
   };
 };
+window.openVerdict=()=>{
+  const st=stats(S.closed),gl=goLive(st),ok=gl.every(x=>x[0]),fails=gl.filter(x=>!x[0]);
+  $('sheet').innerHTML=`<h2 style="margin:0 0 4px">Day 40 verdict</h2><div class="sub">${st.n} trades · net ${fmtS(st.net)} · day ${Math.max(0,dayN())}</div>
+  <div class="card" style="background:${ok?'#10281c':'#2b1313'};border-color:${ok?'#1d5a3a':'#5b2323'}"><div class="big ${ok?'pos':'neg'}" style="font-size:22px">${ok?'Ready for a small live test':'Not ready. Extend the test by 10 days'}</div>
+  <div class="sub" style="margin-top:6px;color:var(--txt)">${ok?'Go live with ONE lot only, same rules, same window. Review again after 20 live trades.':st.n<30?'Not enough trades yet. Keep following the rules and log every skipped setup.':'Fix: '+fails.map(f=>f[1]).join('; ')+'. Do not change rules to pass; extend and re-test.'}</div></div>
+  ${gl.map(x=>`<div class="tr"><span>${x[1]}</span><b class="${x[0]?'pos':'neg'}">${x[0]?'PASS':'FAIL'}</b></div>`).join('')}
+  <button class="sec" onclick="closeModal()">Close</button>`;
+  $('modal').classList.add('on');
+};
+window.openReview=k=>{
+  const end=today(),a=new Date(end+'T00:00:00');a.setDate(a.getDate()-6);const start=ymd(a);
+  const wk=S.closed.filter(t=>t.date>=start&&t.date<=end),st=stats(wk),sk=S.skipped.filter(x=>x.date>=start&&x.date<=end),br=wk.filter(t=>t.broke).length;
+  const full=k.startsWith('d20')?'Day 20 check: do you have enough trades (about 15+)? Are you logging skipped setups and rule breaks honestly? Do not change rules.':'';
+  $('sheet').innerHTML=`<h2 style="margin:0 0 4px">Review</h2><div class="sub">${dlab(start)} to ${dlab(end)}</div>${full?`<div class="note">${full}</div>`:''}
+  <div class="g3" style="margin-top:8px"><div class="k"><span>Trades</span><b>${st.n}</b></div><div class="k"><span>Net P&amp;L</span><b class="${cls(st.net)}">${fmtS(st.net)}</b></div><div class="k"><span>Win rate</span><b>${st.n?Math.round(st.wr)+'%':'-'}</b></div>
+  <div class="k"><span>Rule breaks</span><b class="${br?'neg':''}">${br}</b></div><div class="k"><span>Skipped</span><b>${sk.length}</b></div><div class="k"><span>Charges</span><b class="amb">${fmt(st.ch)}</b></div></div>
+  <label>What went well?</label><textarea id="rv1" rows="2"></textarea><label>What will I do differently? (habits only, not rules)</label><textarea id="rv2" rows="2"></textarea>
+  <button id="rvgo">Save review</button><button class="sec" onclick="closeModal()">Cancel</button>`;
+  $('modal').classList.add('on');
+  $('rvgo').onclick=()=>{S.reviews[k]={date:end,well:$('rv1').value,change:$('rv2').value,trades:st.n,net:st.net};save();closeModal();toast('Review saved');render()};
+};
 function closeModal(){$('modal').classList.remove('on')}
 $('modal').onclick=e=>{if(e.target===$('modal'))closeModal()};
 
 /* ---------- ANALYTICS ---------- */
 function slotStats(){
-  const base=tmin(S.cfg.ws),labels=['0-15 min','15-30 min','30-45 min','45-60 min'],out=labels.map(l=>({l,n:0,w:0,net:0}));
-  S.closed.forEach(t=>{const i=Math.floor((tmin(t.time)-base)/15);if(i>=0&&i<4){out[i].n++;out[i].net+=t.net;if(t.net>0)out[i].w++}});
-  const lab=['10:00-10:15','10:15-10:30','10:30-10:45','10:45-11:00'];
-  if(S.cfg.ws==='10:00')out.forEach((o,i)=>o.l=lab[i]);
+  const base=tmin(S.cfg.ws),n=Math.max(1,Math.min(16,Math.ceil((tmin(S.cfg.we)-base)/15))),out=[];
+  const f=m=>pad(Math.floor(m/60))+':'+pad(m%60);
+  for(let i=0;i<n;i++)out.push({l:f(base+i*15)+'-'+f(Math.min(base+i*15+15,tmin(S.cfg.we))),n:0,w:0,net:0});
+  S.closed.forEach(t=>{const i=Math.floor((tmin(t.time)-base)/15);if(i>=0&&i<n){out[i].n++;out[i].net+=t.net;if(t.net>0)out[i].w++}});
   return out;
 }
 function dayMap(){const m={};S.closed.forEach(t=>{m[t.date]=(m[t.date]||0)+t.net});return m}
@@ -424,6 +482,7 @@ function renderAna(){
   $('ana').innerHTML=h;
   if(anaTab==='journal'){$('jq').oninput=e=>{jq=e.target.value;renderJList()};renderJList()}
 }
+window.setBias=v=>{S.bias[today()]=v;save();render();toast('Bias set')};
 window.calNav=d=>{calM+=d;if(calM<0){calM=11;calY--}if(calM>11){calM=0;calY++}renderAna()};
 window.setJf=f=>{jf=f;renderAna()};
 function renderJList(){
@@ -436,7 +495,7 @@ function renderJList(){
     <div class="m">${dlab(t.date)} · ${t.time} · entry ${t.entry} → exit ${t.exit}</div>
     <div style="margin-top:6px">${t.broke?'<span class="chip a">Rule broken</span> ':'<span class="chip">Rules followed</span> '}${t.demo?'<span class="chip b">Demo</span>':''}</div>
     <div class="dt"><div class="tr"><span>Stop / Target</span><span>${t.stop} / ${t.target}</span></div><div class="tr"><span>Peak premium</span><span>${t.peak}</span></div>
-      <div class="tr"><span>Gross / Charges</span><span>${fmt(t.gross)} / ₹${t.charges}</span></div>${t.chg?`<div class="sub" style="padding:4px 0">Brokerage ₹${t.chg.brokerage} · STT ₹${t.chg.stt} · Exchange ₹${t.chg.exchange} · SEBI ₹${t.chg.sebi} · Stamp ₹${t.chg.stamp} · GST ₹${t.chg.gst}</div>`:''}<div class="tr"><span>Qty</span><span>${t.qty}</span></div>
+      <div class="tr"><span>Gross / Charges</span><span>${fmt(t.gross)} / ₹${t.charges}</span></div><div class="tr"><span>Qty</span><span>${t.qty}</span></div>
       ${t.note?`<div class="tr"><span>Setup note</span><span>${esc(t.note)}</span></div>`:''}${t.lesson?`<div class="tr"><span>Lesson</span><span>${esc(t.lesson)}</span></div>`:''}
       <button class="sec sm" style="margin-top:8px" onclick="event.stopPropagation();delClosed(${t.id})">Delete record</button></div></div>`).join(''):'<div class="card sub">No trades match.</div>';
 }
@@ -448,26 +507,30 @@ window.delSkip=id=>{S.skipped=S.skipped.filter(x=>x.id!==id);save();render()};
 function renderMore(){
   const g=S.cfg;
   $('more').innerHTML=`<div class="card"><h2>Skipped log <small>${S.skipped.length}</small></h2>`+(S.skipped.length?S.skipped.slice(0,15).map(s=>`<div class="tr"><span>${dlab(s.date)} ${s.time||''}<br><span class="sub">${esc(s.reason)}${s.after?' · '+esc(s.after):''}${s.note?' · '+esc(s.note):''}</span></span><a onclick="delSkip(${s.id})" class="neg" style="cursor:pointer">✕</a></div>`).join(''):'<div class="sub">Nothing logged yet.</div>')+`</div>
+  <div class="card"><h2>Reviews <small>${Object.keys(S.reviews).length}</small></h2><button class="sec" style="margin:0 0 8px" onclick="openReview(today())">Start review now</button>`+(Object.keys(S.reviews).length?Object.entries(S.reviews).sort().reverse().slice(0,6).map(([k,v])=>`<div class="tr"><span>${dlab(v.date)}<br><span class="sub">${esc(v.change||v.well||'(no notes)')}</span></span><b class="${cls(v.net)}">${fmtS(v.net)}</b></div>`).join(''):'<div class="sub">None yet.</div>')+`</div>
   <div class="card"><h2>Settings</h2>
     <div class="row"><div><label>Test start date</label><input type="date" id="cfgStart" value="${g.start}"></div><div><label>Virtual capital</label><input id="cfgCap" inputmode="numeric" value="${g.capital}"></div></div>
     <div class="row"><div><label>Stop %</label><input id="cfgSl" inputmode="decimal" value="${g.sl}"></div><div><label>Target %</label><input id="cfgTp" inputmode="decimal" value="${g.tp}"></div></div>
+    <label>Window preset</label><select id="cfgPre" onchange="preset(this.value)"><option value="">Custom (use times below)</option><option value="10:00,11:00">Core 10:00-11:00 (tested plan)</option><option value="09:45,11:30">Extended 09:45-11:30</option><option value="10:00,12:00">Late morning 10:00-12:00</option><option value="09:30,14:00">Wide 09:30-14:00</option></select>
     <div class="row"><div><label>Window start</label><input type="time" id="cfgWs" value="${g.ws}"></div><div><label>Window end</label><input type="time" id="cfgWe" value="${g.we}"></div></div>
     <div class="row"><div><label>Exchange (charges)</label><select id="cfgEx"><option ${g.exch==='NSE'?'selected':''}>NSE</option><option ${g.exch==='BSE'?'selected':''}>BSE</option></select></div><div></div></div>
     <div class="row"><div><label>Max trades/day</label><input id="cfgMt" inputmode="numeric" value="${g.maxT}"></div><div><label>Max losses/day</label><input id="cfgMl" inputmode="numeric" value="${g.maxL}"></div></div>
-    <button class="sec" onclick="saveCfg()">Save settings</button><div class="sub" style="margin-top:6px">Do not change rules during the test.<br>Charges auto: brokerage ₹20/order, STT 0.15% sell, exchange 0.03553% NSE / 0.0325% BSE, SEBI 0.0001%, stamp 0.003% buy, GST 18% on brokerage+exchange+SEBI.</div></div>
+    <label>Market holidays (comma separated, used for auto expiry)</label><textarea id="cfgHol" rows="2">${esc(g.hol)}</textarea>
+    <button class="sec" onclick="saveCfg()">Save settings</button><div class="sub" style="margin-top:6px">Do not change rules during the test.<br>Total charges are calculated automatically on every trade.</div></div>
   <div class="card"><h2>Data</h2>
     <div class="row"><button class="sec" onclick="exportJson()">Backup JSON</button><button class="sec" onclick="exportCsv()">Export CSV</button></div>
     <label>Restore backup</label><input type="file" id="fRestore" accept=".json">
     <div class="row" style="margin-top:6px"><button class="sec" onclick="loadDemo()">Load demo data</button><button class="sec" onclick="clearDemo()">Remove demo data</button></div>
     <button class="red" onclick="eraseAll()">Erase all data</button></div>`;
-  $('fRestore').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const x=JSON.parse(r.result);if(!x.cfg||!x.closed)throw 0;S=x;S.cfg={...DEF,...S.cfg};save();render();toast('Restored')}catch(err){toast('Invalid backup file')}};r.readAsText(f)};
+  $('fRestore').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const x=JSON.parse(r.result);if(!x.cfg||!x.closed)throw 0;S=x;S.cfg={...DEF,...S.cfg};S.bias=S.bias||{};S.reviews=S.reviews||{};save();render();toast('Restored')}catch(err){toast('Invalid backup file')}};r.readAsText(f)};
 }
-window.saveCfg=()=>{S.cfg={exch:$('cfgEx').value,start:$('cfgStart').value||DEF.start,capital:num($('cfgCap').value)||DEF.capital,sl:num($('cfgSl').value)||DEF.sl,tp:num($('cfgTp').value)||DEF.tp,ws:$('cfgWs').value||DEF.ws,we:$('cfgWe').value||DEF.we,maxT:num($('cfgMt').value)||DEF.maxT,maxL:num($('cfgMl').value)||DEF.maxL};save();render();toast('Settings saved')};
+window.preset=v=>{if(!v)return;const p=v.split(',');$('cfgWs').value=p[0];$('cfgWe').value=p[1]};
+window.saveCfg=()=>{S.cfg={hol:$('cfgHol').value,exch:$('cfgEx').value,start:$('cfgStart').value||DEF.start,capital:num($('cfgCap').value)||DEF.capital,sl:num($('cfgSl').value)||DEF.sl,tp:num($('cfgTp').value)||DEF.tp,ws:$('cfgWs').value||DEF.ws,we:$('cfgWe').value||DEF.we,maxT:num($('cfgMt').value)||DEF.maxT,maxL:num($('cfgMl').value)||DEF.maxL};save();render();toast('Settings saved')};
 function dl(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click()}
-window.exportJson=()=>dl('paper-test-backup-'+today()+'.json',JSON.stringify(S,null,2),'application/json');
+window.exportJson=()=>{S.lastBackup=Date.now();save();render();dl('paper-test-backup-'+today()+'.json',JSON.stringify(S,null,2),'application/json')};
 window.exportCsv=()=>{const h=['date','time','side','strike','expiry','qty','entry','stop','target','exit','peak','gross','charges','net','reason','broke_rule','lesson','note'],q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
   dl('paper-test-trades.csv',[h.join(',')].concat(S.closed.map(t=>h.map(k=>q(k==='broke_rule'?t.broke:t[k])).join(','))).join('\n'),'text/csv')};
-window.eraseAll=()=>{if(confirm('Erase ALL journal data? This cannot be undone.')){S={cfg:{...DEF},open:[],closed:[],skipped:[]};save();render()}};
+window.eraseAll=()=>{if(confirm('Erase ALL journal data? This cannot be undone.')){S={cfg:{...DEF},open:[],closed:[],skipped:[],bias:{},reviews:{},lastBackup:0};save();render()}};
 window.clearDemo=()=>{S.closed=S.closed.filter(t=>!t.demo);S.skipped=S.skipped.filter(t=>!t.demo);save();calY=0;render();toast('Demo data removed')};
 window.loadDemo=()=>{
   clearDemo();let seed=11,id=1000;const r=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
@@ -501,7 +564,7 @@ function render(){
   document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===view));
   renderHome();renderOpen();renderAna();renderMore();gate();
 }
-$('fDate').value=today();$('fTime').value=nowT();$('sDate').value=today();$('sTime').value=nowT();
+$('fDate').value=today();$('fExp').value=autoExpiry(today());$('fTime').value=nowT();$('sDate').value=today();$('sTime').value=nowT();
 render();
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
